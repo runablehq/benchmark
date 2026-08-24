@@ -1,6 +1,7 @@
 import { Sandbox as E2BSandbox } from "@e2b/desktop";
 import { Daytona } from "@daytonaio/sdk";
 import { SandboxInstance } from "@blaxel/core";
+import { App, Sailbox } from "@sailresearch/sdk";
 
 class StatisticsCalculator {
   static calculateMean(values: number[]): number {
@@ -356,6 +357,51 @@ async function runSingleBlaxelBenchmark(): Promise<SingleRunResult> {
   }
 }
 
+let sailAppPromise: Promise<App> | undefined;
+
+function getSailApp(): Promise<App> {
+  sailAppPromise ??= App.find("benchmark", { mintIfMissing: true });
+  return sailAppPromise;
+}
+
+async function runSingleSailBenchmark(): Promise<SingleRunResult> {
+  const startTime = performance.now();
+
+  try {
+    const app = await getSailApp();
+
+    const sandboxStart = performance.now();
+    const sailbox = await Sailbox.create({
+      app,
+      name: `benchmark-${crypto.randomUUID()}`,
+    });
+    const sandboxCreationTime = performance.now() - sandboxStart;
+
+    const fileStart = performance.now();
+    await sailbox.fs.write("/tmp/hello.txt", "Hello, Sail!");
+    const fileCreationTime = performance.now() - fileStart;
+
+    const totalTime = performance.now() - startTime;
+
+    await sailbox.terminate();
+
+    return {
+      sandboxCreationTime,
+      fileCreationTime,
+      totalTime,
+      success: true,
+    };
+  } catch (error) {
+    return {
+      sandboxCreationTime: 0,
+      fileCreationTime: 0,
+      totalTime: performance.now() - startTime,
+      success: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 function formatTime(ms: number): string {
   return `${ms.toFixed(2)}ms`;
 }
@@ -518,6 +564,14 @@ async function runBenchmark() {
     results.push(blaxelResult);
   } catch (error) {
     console.error(`Failed to run Blaxel benchmarks: ${error}`);
+  }
+
+  // Run Sail benchmarks
+  try {
+    const sailResult = await runner.runMultiple(runSingleSailBenchmark, "Sail");
+    results.push(sailResult);
+  } catch (error) {
+    console.error(`Failed to run Sail benchmarks: ${error}`);
   }
 
   if (results.length > 0) {

@@ -12,6 +12,7 @@
   "dependencies": {
     "@blaxel/core": "^0.2.21",
     "@daytonaio/sdk": "^0.22.1",
-    "@e2b/desktop": "^1.9.2"
+    "@e2b/desktop": "^1.9.2",
+    "@sailresearch/sdk": "0.7.1"
   }
 }
